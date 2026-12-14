@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dual-Engine Studio · Anomaly Detection & Forecasting</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- CSS Stylesheets -->
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/components.css">
+
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- =========================================================================
+         HOME PAGE VIEW (Landing: Dataset Selection to Start EDA + History with Delete)
+         ========================================================================= -->
+    <div id="home-page-view">
+        <header class="top-nav">
+            <div class="dataset-badge" style="border-color:rgba(99,102,241,0.25);">
+                <span class="dataset-icon">⚡</span>
+                <span><strong>Dual-Engine ML Studio</strong> · Anomaly & Forecasting</span>
+            </div>
+
+            <div class="nav-actions">
+                <button id="home-theme-toggle-btn" class="theme-toggle-btn" title="Toggle Light/Dark Theme" onclick="toggleAppTheme()">
+                    <span id="home-theme-icon">🌙</span>
+                </button>
+            </div>
+        </header>
+
+        <section class="hero-section" style="margin-bottom:28px;">
+            <div class="pipeline-tag">ANOMALY DETECTION & TIME SERIES FORECASTING</div>
+            <h1 class="hero-title" style="font-size:2.7rem;">Dual-Engine ML Studio</h1>
+            <p class="hero-subtitle" style="margin-bottom:14px;">
+                Sélectionnez un dataset pour démarrer le pipeline <strong>EDA → Preprocessing → Split → Modèles → Dashboard</strong>, ou rechargez une expérience sauvegardée.
+            </p>
+        </section>
+
+        <div class="grid-2" style="align-items:start;grid-template-columns:1fr 1.15fr;">
+            <!-- Left Card: Start Pipeline by Selecting / Uploading a Dataset -->
+            <div class="glass-panel" style="padding:26px;margin-bottom:0;min-width:0;">
+                <div class="panel-header" style="margin-bottom:18px;padding-bottom:12px;">
+                    <div>
+                        <h2 class="panel-title"><span>🚀</span> Démarrer l'EDA avec un Dataset</h2>
+                        <p class="panel-subtitle">Choisissez un dataset local ou importez un fichier pour lancer le pipeline.</p>
+                    </div>
+                </div>
+
+                <!-- Upload Box -->
+                <div style="margin-bottom:20px;padding:18px;border:2px dashed var(--border-color);border-radius:var(--radius-md);text-align:center;background:var(--surface-card-subtle);">
+                    <p style="margin-bottom:10px;font-weight:600;font-size:0.9rem;">Importer un nouveau dataset (.csv, .xlsx, .parquet)</p>
+                    <input type="file" id="home-dataset-file-input" accept=".csv,.xlsx,.xls,.parquet" style="display:none;">
+                    <button class="btn-primary" style="padding:9px 18px;font-size:0.88rem;" onclick="document.getElementById('home-dataset-file-input').click()">
+                        📤 Importer & Lancer l'EDA
+                    </button>
+                </div>
+
+                <!-- Datasets List -->
+                <div id="home-datasets-list" style="max-height:420px;overflow-y:auto;padding-right:4px;">
+                    <div style="color:var(--text-muted);font-size:0.9rem;">Chargement des datasets...</div>
+                </div>
+            </div>
+
+            <!-- Right Card: Saved Runs History (Load & Delete via 3-dot menu) -->
+            <div class="glass-panel" style="padding:26px;margin-bottom:0;min-width:0;">
+                <div class="panel-header" style="margin-bottom:16px;padding-bottom:12px;flex-wrap:wrap;gap:10px;">
+                    <div>
+                        <h2 class="panel-title"><span>📂</span> Historique des Expériences (SQLite)</h2>
+                        <p class="panel-subtitle">Ouvrez vos résultats dans le Dashboard ou utilisez le menu ⋮ pour supprimer.</p>
+                    </div>
+                    <button class="btn-secondary" style="padding:6px 12px;font-size:0.8rem;" onclick="loadSavedRunsList()">🔄 Actualiser</button>
+                </div>
+
+                <!-- Filter Pills -->
+                <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+                    <button class="dash-nav-pill active" data-history-filter="all" onclick="filterSavedRuns('all')">Tous</button>
+                    <button class="dash-nav-pill" data-history-filter="anomaly" onclick="filterSavedRuns('anomaly')">🎯 Anomalie</button>
+                    <button class="dash-nav-pill" data-history-filter="forecasting" onclick="filterSavedRuns('forecasting')">📈 Prévision</button>
+                    <button class="dash-nav-pill" data-history-filter="manifold" onclick="filterSavedRuns('manifold')">🧠 Manifold</button>
+                </div>
+
+                <div id="home-saved-runs-container" class="history-list-container">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         PIPELINE VIEW (Steps 1 to 5, shown after selecting dataset or loading run)
+         ========================================================================= -->
+    <div id="pipeline-view" style="display:none;">
+    <!-- Top Bar matching screenshot -->
+    <header class="top-nav">
+        <div style="display:flex;align-items:center;gap:10px;">
+            <button id="back-home-btn" class="pill-btn" onclick="goToHomePage()">
+                <span>←</span> Accueil & Historique
+            </button>
+            <button id="open-dataset-modal-btn" class="pill-btn">
+                <span>📁</span> Changer dataset
+            </button>
+        </div>
+
+        <div class="nav-actions">
+            <button id="theme-toggle-btn" class="theme-toggle-btn" title="Toggle Light/Dark Theme" onclick="toggleAppTheme()">
+                <span id="theme-icon">🌙</span>
+            </button>
+            <div class="dataset-badge">
+                <span class="dataset-icon">🗃️</span>
+                <span>Dataset : <strong id="header-dataset-name">weatherHistory.csv</strong></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section matching screenshot -->
+    <section class="hero-section">
+        <div class="pipeline-tag">PIPELINE ML · 5 ÉTAPES</div>
+        <h1 class="hero-title" id="hero-dataset-name">weatherHistory</h1>
+        <p class="hero-subtitle">Du premier regard sur les données jusqu'à l'évaluation du modèle.</p>
+
+        <!-- Metadata Pills matching screenshot -->
+        <div class="stats-pills-row">
+            <div class="stat-pill">
+                <strong id="pill-rows-count">96,453</strong> lignes
+            </div>
+            <div class="stat-pill">
+                <strong id="pill-cols-count">12</strong> colonnes
+            </div>
+            <div class="stat-pill">
+                <strong id="pill-num-count">8</strong> numériques
+            </div>
+            <div class="stat-pill">
+                <strong id="pill-cat-count">3</strong> catégorielles
+            </div>
+        </div>
+    </section>
+
+    <!-- Floating Stepper Bar matching screenshot -->
+    <div class="stepper-container">
+        <nav class="stepper-bar">
+            <div class="stepper-item active" data-step="1">
+                <div class="step-icon">🔍</div>
+                <span>EDA</span>
+            </div>
+            <div class="stepper-chevron">›</div>
+            <div class="stepper-item" data-step="2">
+                <div class="step-icon">⚙️</div>
+                <span>Preprocessing</span>
+            </div>
+            <div class="stepper-chevron">›</div>
+            <div class="stepper-item" data-step="3">
+                <div class="step-icon">✂️</div>
+                <span>Train / Test Split</span>
+            </div>
+            <div class="stepper-chevron">›</div>
+            <div class="stepper-item" data-step="4">
+                <div class="step-icon">🎛️</div>
+                <span>Model Selection</span>
+            </div>
+            <div class="stepper-chevron">›</div>
+            <div class="stepper-item" data-step="5">
+                <div class="step-icon">📊</div>
+                <span>Comparison & 3D</span>
+            </div>
+        </nav>
+    </div>
+
+    <!-- =========================================================================
+         STEP 1: EDA & AUTO-CONFIGURATION (OR IMAGE MRI EDA)
+         ========================================================================= -->
+    <section id="step-1-section" class="step-section">
+        <!-- Image Dataset EDA Panel (Alzheimer's MRI) -->
+        <div id="image-eda-panel" class="glass-panel" style="display:none;">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title"><span>🧠</span> Exploration du Dataset d'Images IRM (Alzheimer's)</h2>
+                    <p class="panel-subtitle">Distribution des 4 classes cliniques et aperçu des scans IRM avant réduction de dimension (Manifold Learning).</p>
+                </div>
+                <button class="btn-primary" onclick="navigateToStep(4); switchModelTab('manifold');">
+                    Lancer Manifold Learning ›
+                </button>
+            </div>
+
+            <div class="grid-4" id="image-eda-class-cards" style="margin-bottom:24px;"></div>
+
+            <h4 style="font-size:0.95rem;font-weight:700;margin-bottom:12px;">🖼️ Échantillons IRM par Classe</h4>
+            <div id="image-eda-previews-grid" class="grid-4" style="margin-bottom:24px;"></div>
+
+            <div style="display:flex;justify-content:flex-end;">
+                <button class="btn-primary" onclick="navigateToStep(4); switchModelTab('manifold');">
+                    Configurer & Entraîner les 4 Algorithmes Manifold ›
+                </button>
+            </div>
+        </div>
+
+        <div id="tabular-eda-panel" class="glass-panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title"><span>🛠️</span> Auto-Configuration des Colonnes</h2>
+                    <p class="panel-subtitle">Vérifiez les types détectés automatiquement, choisissez les colonnes à inclure ou ignorer, et assignez les rôles.</p>
+                </div>
+                <button id="recalculate-eda-btn" class="btn-primary" onclick="recalculateEDA()">
+                    🔄 Recalculer l'EDA
+                </button>
+            </div>
+
+            <div class="table-responsive" style="margin-bottom:24px;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Nom Colonne</th>
+                            <th>Type Détecté</th>
+                            <th>Type Sélectionné (Changer)</th>
+                            <th>Rôle</th>
+                            <th style="text-align:center;">Ignorer / Drop</th>
+                            <th>Valeurs Manquantes</th>
+                            <th>Valeurs Uniques</th>
+                        </tr>
+                    </thead>
+                    <tbody id="auto-config-tbody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Descriptive Stats -->
+            <div class="panel-header" style="margin-top:30px;">
+                <div>
+                    <h2 class="panel-title"><span>📊</span> Statistiques Descriptives & Outliers</h2>
+                    <p class="panel-subtitle">Mesures de dispersion, détection des valeurs aberrantes (Tukey IQR & Z-score) issues du module @EDA.</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Caractéristique</th>
+                            <th>Moyenne</th>
+                            <th>Écart-type</th>
+                            <th>Min</th>
+                            <th>Médiane</th>
+                            <th>Max</th>
+                            <th>IQR</th>
+                            <th>Skewness</th>
+                            <th>Outliers IQR</th>
+                            <th>Outliers Z (>3σ)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="numeric-stats-tbody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Collinear Pairs -->
+            <div style="margin-top:28px;">
+                <h4 style="font-size:0.95rem;font-weight:700;margin-bottom:12px;">Paires Fortement Collinéaires (|r| ≥ 0.70)</h4>
+                <div id="collinear-pairs-list"></div>
+            </div>
+
+            <div style="margin-top:30px;display:flex;justify-content:flex-end;">
+                <button class="btn-primary" onclick="navigateToStep(2)">
+                    Étape Suivante : Preprocessing ›
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         STEP 2: PREPROCESSING
+         ========================================================================= -->
+    <section id="step-2-section" class="step-section" style="display:none;">
+        <div class="glass-panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title"><span>⚙️</span> Pipeline de Prétraitement Modulaire</h2>
+                    <p class="panel-subtitle">Configurez le traitement des valeurs manquantes, la mise à l'échelle et l'encodage catégoriel.</p>
+                </div>
+                <button id="preview-preproc-btn" class="btn-primary" onclick="previewPreprocessing()">
+                    ⚡ Tester & Prévisualiser
+                </button>
+            </div>
+
+            <div class="grid-2">
+                <div>
+                    <div class="grid-2" style="gap:12px;">
+                        <div class="form-group">
+                            <label class="form-label">Imputation des Variables Numériques</label>
+                            <select id="preproc-num-impute" class="form-select">
+                                <option value="knn" selected>KNN Imputation (K plus proches voisins)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Nombre de Voisins (K)</label>
+                            <input type="number" id="preproc-knn-k" class="form-control" value="5" min="1" max="50">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Mise à l'Échelle (Scaling)</label>
+                        <select id="preproc-scaling" class="form-select">
+                            <option value="standard" selected>StandardScaler (Z-Score : moyenne 0, variance 1)</option>
+                            <option value="minmax">MinMaxScaler ([0, 1])</option>
+                            <option value="robust">RobustScaler (Basé sur la médiane et l'IQR)</option>
+                            <option value="none">Aucun (Données brutes)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="form-group">
+                        <label class="form-label">Imputation des Variables Catégorielles</label>
+                        <select id="preproc-cat-impute" class="form-select">
+                            <option value="mode" selected>Valeur la plus fréquente (Mode)</option>
+                            <option value="missing_category">Catégorie dédiée ("Missing")</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Encodage des Variables Catégorielles</label>
+                        <select id="preproc-encoding" class="form-select">
+                            <option value="onehot" selected>One-Hot Encoding (Binaire 0/1)</option>
+                            <option value="ordinal">Ordinal Encoding (Entiers ordonnés)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div id="preproc-preview-result" style="display:none;margin-top:20px;padding:16px;background:rgba(99,102,241,0.06);border-radius:var(--radius-md);border:1px solid rgba(99,102,241,0.2);">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                        <span style="font-weight:600;color:var(--primary);">Dimensions de la Matrice Prétraitée : </span>
+                        <strong id="preproc-matrix-shape"></strong>
+                    </div>
+                    <div>
+                        <span style="font-size:0.85rem;color:var(--text-muted);">Nombre de caractéristiques finales : <strong id="preproc-feat-count"></strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top:30px;display:flex;justify-content:space-between;">
+                <button class="btn-secondary" onclick="navigateToStep(1)">‹ Retour à l'EDA</button>
+                <button class="btn-primary" onclick="navigateToStep(3)">Étape Suivante : Split & Fenêtrage ›</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         STEP 3: TRAIN / TEST SPLIT & SLIDING WINDOW
+         ========================================================================= -->
+    <section id="step-3-section" class="step-section" style="display:none;">
+        <div class="glass-panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title"><span>✂️</span> Partitionnement & Fenêtrage Glissant (Sliding Window)</h2>
+                    <p class="panel-subtitle">Définissez la partition temporelle et les paramètres de la fenêtre pour la prévision ou le taux de contamination pour l'anomalie.</p>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <!-- Anomaly Config Card -->
+                <div class="glass-panel" style="padding:20px;background:var(--surface-card-subtle);">
+                    <h3 style="font-size:1.1rem;margin-bottom:14px;color:var(--primary);">🎯 Configuration Anomaly Detection</h3>
+                    <div class="form-group">
+                        <label class="form-label">Taux de Contamination Estimé (Outlier Ratio ν)</label>
+                        <select id="anomaly-contamination" class="form-select">
+                            <option value="0.01">1% (Très strict / rares anomalies)</option>
+                            <option value="0.03">3%</option>
+                            <option value="0.05" selected>5% (Recommandé par défaut)</option>
+                            <option value="0.10">10%</option>
+                            <option value="0.15">15%</option>
+                        </select>
+                    </div>
+                    <p style="font-size:0.85rem;color:var(--text-muted);">
+                        Utilisé par les 4 modèles (One-Class SVM, Isolation Forest, LOF et Elliptic Envelope) pour fixer le seuil de décision statistique.
+                    </p>
+                </div>
+
+                <!-- Forecasting Config Card -->
+                <div class="glass-panel" style="padding:20px;background:var(--surface-card-subtle);">
+                    <h3 style="font-size:1.1rem;margin-bottom:14px;color:var(--primary);">📈 Configuration Time Series Forecasting</h3>
+                    <div class="grid-3" style="gap:10px;">
+                        <div class="form-group">
+                            <label class="form-label">Mode de Prévision</label>
+                            <select id="forecast-mode-select" class="form-select">
+                                <option value="multivariate" selected>Multivarié (Target + Exogènes)</option>
+                                <option value="univariate">Univarié (Target uniquement)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Variable Cible (Target)</label>
+                            <select id="forecast-target-select" class="form-select"></select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Horodatage (Datetime)</label>
+                            <select id="forecast-datetime-select" class="form-select"></select>
+                        </div>
+                    </div>
+
+                    <div class="grid-3" style="gap:10px;">
+                        <div class="form-group">
+                            <label class="form-label">Lookback (W · Fenêtres à entraîner)</label>
+                            <div id="forecast-window-checkboxes" style="display:flex;gap:8px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-input);border:1px solid var(--border-color);border-radius:var(--radius-sm);">
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-w-cb" value="3" checked> W=3</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-w-cb" value="6" checked> W=6</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-w-cb" value="9" checked> W=9</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-w-cb" value="12" checked> W=12</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-w-cb" value="24" checked> W=24</label>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Horizons (H · Multi-steps à entraîner)</label>
+                            <div id="forecast-horizon-checkboxes" style="display:flex;gap:8px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-input);border:1px solid var(--border-color);border-radius:var(--radius-sm);">
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-h-cb" value="1"> H=1</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-h-cb" value="3" checked> H=3</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-h-cb" value="6" checked> H=6</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-h-cb" value="12" checked> H=12</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="forecast-h-cb" value="24" checked> H=24</label>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Ratio Train / Test</label>
+                            <select id="forecast-split-ratio" class="form-select">
+                                <option value="0.8" selected>80% / 20%</option>
+                                <option value="0.75">75% / 25%</option>
+                                <option value="0.7">70% / 30%</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p style="font-size:0.82rem;color:var(--text-muted);">
+                        Le fenêtrage génère automatiquement les retards (lags t-W+1...t) et les statistiques glissantes (moyenne, écart-type, min, max).
+                    </p>
+                </div>
+            </div>
+
+            <div style="margin-top:30px;display:flex;justify-content:space-between;">
+                <button class="btn-secondary" onclick="navigateToStep(2)">‹ Retour au Preprocessing</button>
+                <button class="btn-primary" onclick="navigateToStep(4)">Étape Suivante : Sélection des Modèles ›</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         STEP 4: MODEL SELECTION & TRAINING
+         ========================================================================= -->
+    <section id="step-4-section" class="step-section" style="display:none;">
+        <div class="glass-panel">
+            <div class="tab-header-row">
+                <button id="tab-anomaly-btn" class="tab-btn active" onclick="switchModelTab('anomaly')">
+                    🎯 Détection d'Anomalies (4 Modèles)
+                </button>
+                <button id="tab-forecast-btn" class="tab-btn" onclick="switchModelTab('forecast')">
+                    📈 Prévision Temporelle (6 Modèles)
+                </button>
+                <button id="tab-manifold-btn" class="tab-btn" onclick="switchModelTab('manifold')">
+                    🧠 Manifold Learning (4 Algorithmes)
+                </button>
+            </div>
+
+            <!-- Tab 1: Anomaly Models -->
+            <div id="tab-content-anomaly">
+                <div class="grid-4" style="margin-bottom:28px;">
+                    <!-- OCSVM -->
+                    <div class="kpi-card">
+                        <div class="kpi-label">Modèle 1</div>
+                        <h4 style="margin-bottom:10px;">One-Class SVM (Multi-Choice)</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Noyaux (Kernel · Auto-Best)</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;">
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-kernel-cb" value="rbf" checked> RBF</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-kernel-cb" value="linear" checked> Linear</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-kernel-cb" value="poly" checked> Poly</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-kernel-cb" value="sigmoid"> Sigmoid</label>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Gamma (Auto-Best)</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;">
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-gamma-cb" value="scale" checked> Scale</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-gamma-cb" value="auto" checked> Auto</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-gamma-cb" value="0.01"> 0.01</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-gamma-cb" value="0.1"> 0.1</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="ocsvm-gamma-cb" value="1.0"> 1.0</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- IFOREST -->
+                    <div class="kpi-card">
+                        <div class="kpi-label">Modèle 2</div>
+                        <h4 style="margin-bottom:12px;">Isolation Forest</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Nbre d'arbres (n_estimators)</label>
+                            <input type="number" id="iforest-estimators" class="form-control" value="150" min="50" max="500" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <p style="font-size:0.75rem;color:var(--text-muted);margin-top:10px;">
+                            Isole les anomalies par partitionnement aléatoire récursif de l'espace.
+                        </p>
+                    </div>
+
+                    <!-- LOF -->
+                    <div class="kpi-card">
+                        <div class="kpi-label">Modèle 3</div>
+                        <h4 style="margin-bottom:12px;">Local Outlier Factor</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Voisins (n_neighbors)</label>
+                            <input type="number" id="lof-neighbors" class="form-control" value="20" min="5" max="100" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <p style="font-size:0.75rem;color:var(--text-muted);margin-top:10px;">
+                            Mesure l'écart de densité locale par rapport aux plus proches voisins.
+                        </p>
+                    </div>
+
+                    <!-- EE -->
+                    <div class="kpi-card">
+                        <div class="kpi-label">Modèle 4</div>
+                        <h4 style="margin-bottom:12px;">Elliptic Envelope (EE)</h4>
+                        <p style="font-size:0.75rem;color:var(--text-muted);margin-top:10px;">
+                            Ajuste une enveloppe elliptique robuste de covariance pour détecter les points à forte distance de Mahalanobis.
+                        </p>
+                    </div>
+                </div>
+
+                <div style="display:flex;justify-content:center;">
+                    <button id="run-anomaly-btn" class="btn-primary" style="padding:14px 32px;font-size:1.05rem;" onclick="runAnomalyDetection()">
+                        🚀 Entraîner & Comparer les 4 Modèles d'Anomalie
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab 2: Forecasting Models (3 Classical + 3 Ensemble) -->
+            <div id="tab-content-forecast" style="display:none;">
+                <h4 style="font-size:0.95rem;font-weight:700;color:var(--text-muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.04em;">
+                    🏛️ Modèles Classiques (3 Modèles)
+                </h4>
+                <div class="grid-3" style="margin-bottom:24px;">
+                    <!-- KNN -->
+                    <div class="kpi-card" style="border-top:3px solid #38BDF8;">
+                        <div class="kpi-label">Classique 1</div>
+                        <h4 style="margin-bottom:10px;">KNN Regressor (Multi-K)</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Valeurs de K à comparer (Auto-Best)</label>
+                            <div id="knn-k-checkboxes" style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 0;">
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="knn-k-cb" value="2" checked> K=2</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="knn-k-cb" value="3" checked> K=3</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="knn-k-cb" value="4" checked> K=4</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="knn-k-cb" value="5" checked> K=5</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="knn-k-cb" value="6" checked> K=6</label>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Pondération (weights)</label>
+                            <select id="knn-weights" class="form-select" style="font-size:0.8rem;padding:4px 8px;">
+                                <option value="uniform" selected>Uniforme</option>
+                                <option value="distance">Distance</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- SVM (SVR) -->
+                    <div class="kpi-card" style="border-top:3px solid #0EA5E9;">
+                        <div class="kpi-label">Classique 2</div>
+                        <h4 style="margin-bottom:10px;">SVM Regressor (Multi-Kernels)</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Noyaux à comparer (Auto-Best)</label>
+                            <div id="svm-kernel-checkboxes" style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 0;">
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="svm-kern-cb" value="rbf" checked> RBF</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="svm-kern-cb" value="linear" checked> Linear</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="svm-kern-cb" value="poly" checked> Poly</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="svm-kern-cb" value="sigmoid"> Sigmoid</label>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Régularisation (C)</label>
+                            <input type="number" id="svm-c" class="form-control" value="1.0" step="0.5" min="0.1" max="100" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                    </div>
+
+                    <!-- Decision Tree -->
+                    <div class="kpi-card" style="border-top:3px solid #14B8A6;">
+                        <div class="kpi-label">Classique 3</div>
+                        <h4 style="margin-bottom:10px;">Decision Tree Regressor</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Profondeur max (max_depth)</label>
+                            <input type="number" id="dt-depth" class="form-control" value="10" min="2" max="30" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Min Samples Split</label>
+                            <input type="number" id="dt-min-split" class="form-control" value="2" min="2" max="50" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                    </div>
+                </div>
+
+                <h4 style="font-size:0.95rem;font-weight:700;color:var(--text-muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.04em;">
+                    🚀 Modèles Ensemblistes (3 Modèles)
+                </h4>
+                <div class="grid-3" style="margin-bottom:28px;">
+                    <!-- XGBoost -->
+                    <div class="kpi-card" style="border-top:3px solid #6366F1;">
+                        <div class="kpi-label">Ensemble 1</div>
+                        <h4 style="margin-bottom:10px;">XGBoost Regressor</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Arbres (n_estimators)</label>
+                            <input type="number" id="xgb-estimators" class="form-control" value="150" min="50" max="500" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Profondeur max (max_depth)</label>
+                            <input type="number" id="xgb-depth" class="form-control" value="6" min="2" max="15" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Learning Rate</label>
+                            <input type="number" id="xgb-lr" class="form-control" value="0.05" step="0.01" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                    </div>
+
+                    <!-- LightGBM -->
+                    <div class="kpi-card" style="border-top:3px solid #8B5CF6;">
+                        <div class="kpi-label">Ensemble 2</div>
+                        <h4 style="margin-bottom:10px;">LightGBM Regressor</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Arbres (n_estimators)</label>
+                            <input type="number" id="lgb-estimators" class="form-control" value="150" min="50" max="500" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Feuilles max (num_leaves)</label>
+                            <input type="number" id="lgb-leaves" class="form-control" value="31" min="10" max="100" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Learning Rate</label>
+                            <input type="number" id="lgb-lr" class="form-control" value="0.05" step="0.01" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                    </div>
+
+                    <!-- Random Forest -->
+                    <div class="kpi-card" style="border-top:3px solid #10B981;">
+                        <div class="kpi-label">Ensemble 3</div>
+                        <h4 style="margin-bottom:10px;">Random Forest Regressor</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Arbres (n_estimators)</label>
+                            <input type="number" id="rf-estimators" class="form-control" value="150" min="50" max="500" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Profondeur max (max_depth)</label>
+                            <input type="number" id="rf-depth" class="form-control" value="10" min="3" max="25" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:flex;justify-content:center;">
+                    <button id="run-forecast-btn" class="btn-primary" style="padding:14px 32px;font-size:1.05rem;" onclick="runForecasting()">
+                        📈 Entraîner & Comparer les 6 Modèles (Classiques vs Ensembles)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab 3: Manifold Learning (MDS, Kernel PCA, t-SNE, Isomap) -->
+            <div id="tab-content-manifold" style="display:none;">
+                <div class="glass-panel" style="padding:16px 20px;margin-bottom:20px;background:var(--surface-card-subtle);">
+                    <div id="mf-tabular-badge" style="display:none;margin-bottom:12px;padding:8px 12px;border-radius:8px;background:rgba(99,102,241,0.08);color:var(--primary);font-size:0.84rem;font-weight:600;">
+                        📊 Mode Tabulaire actif — Projection des variables numériques prétraitées
+                    </div>
+                    <div class="grid-3" style="gap:14px;">
+                        <div id="mf-image-split-group" class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.8rem;">Partition Images (Split)</label>
+                            <select id="mf-split" class="form-select" style="font-size:0.85rem;">
+                                <option value="all" selected>Train + Test (Complet · 6,400)</option>
+                                <option value="train">Train uniquement (5,121)</option>
+                                <option value="test">Test uniquement (1,279)</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label id="mf-samples-label" class="form-label" style="font-size:0.8rem;">Échantillonnage Stratifié (N)</label>
+                            <select id="mf-max-samples" class="form-select" style="font-size:0.85rem;">
+                                <option value="400">400 échantillons (Ultra-rapide ~2s)</option>
+                                <option value="600" selected>600 échantillons (Recommandé ~4s)</option>
+                                <option value="1000">1,000 échantillons (~10s)</option>
+                                <option value="1500">1,500 échantillons (~25s)</option>
+                            </select>
+                        </div>
+                        <div id="mf-image-res-group" class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.8rem;">Résolution IRM (Grayscale)</label>
+                            <select id="mf-image-size" class="form-select" style="font-size:0.85rem;">
+                                <option value="32" selected>32 × 32 px (1,024 dims)</option>
+                                <option value="48">48 × 48 px (2,304 dims)</option>
+                                <option value="64">64 × 64 px (4,096 dims)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-4" style="margin-bottom:28px;">
+                    <!-- MDS -->
+                    <div class="kpi-card" style="border-top:3px solid #6366F1;">
+                        <div class="kpi-label">Algorithme 1</div>
+                        <h4 style="margin-bottom:10px;">MDS (Multi-Mode)</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Modes à comparer (Auto-Best)</label>
+                            <div style="display:flex;flex-direction:column;gap:5px;padding:4px 0;">
+                                <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-mds-cb" value="true" checked> Metric MDS</label>
+                                <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-mds-cb" value="false" checked> Non-Metric MDS</label>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Max Iterations</label>
+                            <input type="number" id="mf-mds-iter" class="form-control" value="200" min="50" max="500" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                    </div>
+
+                    <!-- Kernel PCA -->
+                    <div class="kpi-card" style="border-top:3px solid #38BDF8;">
+                        <div class="kpi-label">Algorithme 2</div>
+                        <h4 style="margin-bottom:10px;">Kernel PCA (Multi-Kernels)</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Noyaux à comparer (Auto-Best)</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;">
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-kpca-cb" value="rbf" checked> RBF</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-kpca-cb" value="poly" checked> Poly</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-kpca-cb" value="cosine" checked> Cosine</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-kpca-cb" value="sigmoid" checked> Sigmoid</label>
+                            </div>
+                        </div>
+                        <p style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;">
+                            Projection non-linéaire via astuce du noyau dans un espace de Hilbert.
+                        </p>
+                    </div>
+
+                    <!-- t-SNE -->
+                    <div class="kpi-card" style="border-top:3px solid #F43F5E;">
+                        <div class="kpi-label">Algorithme 3</div>
+                        <h4 style="margin-bottom:10px;">t-SNE</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Perplexity</label>
+                            <input type="number" id="mf-tsne-perplexity" class="form-control" value="30" min="5" max="100" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.75rem;">Max Iterations</label>
+                            <input type="number" id="mf-tsne-iter" class="form-control" value="500" min="250" max="2000" style="font-size:0.8rem;padding:4px 8px;">
+                        </div>
+                    </div>
+
+                    <!-- Isomap -->
+                    <div class="kpi-card" style="border-top:3px solid #10B981;">
+                        <div class="kpi-label">Algorithme 4</div>
+                        <h4 style="margin-bottom:10px;">Isomap (Multi-K)</h4>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size:0.75rem;">Plage de voisins K (Auto-Best)</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;">
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-isomap-cb" value="5" checked> K=5</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-isomap-cb" value="10" checked> K=10</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-isomap-cb" value="15" checked> K=15</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-isomap-cb" value="20" checked> K=20</label>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="mf-isomap-cb" value="30" checked> K=30</label>
+                            </div>
+                        </div>
+                        <p style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;">
+                            Préserve les distances géodésiques sur la variété non-linéaire.
+                        </p>
+                    </div>
+                </div>
+
+                <div style="display:flex;justify-content:center;">
+                    <button id="run-manifold-btn" class="btn-primary" style="padding:14px 32px;font-size:1.05rem;" onclick="runManifold()">
+                        🧠 Entraîner & Comparer MDS, Kernel PCA, t-SNE et Isomap
+                    </button>
+                </div>
+            </div>
+
+            <div style="margin-top:30px;display:flex;justify-content:flex-start;">
+                <button class="btn-secondary" onclick="navigateToStep(3)">‹ Retour au Partitionnement</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         STEP 5: COMPARISON & 3D DASHBOARD (FIXED HEADER + 1-2 LARGE CHARTS PER TAB)
+         ========================================================================= -->
+    <section id="step-5-section" class="step-section" style="display:none;">
+        <!-- Fixed / Sticky Dashboard Header Menu -->
+        <div class="dash-sticky-header">
+            <div class="dash-topbar">
+                <div class="dash-topbar-title">
+                    <span id="dash-mode-icon">🎯</span>
+                    <span id="dash-mode-title">Tableau Comparatif · Détection d'Anomalies</span>
+                    <div id="forecast-horizon-switcher-wrap" style="display:none;align-items:center;gap:10px;margin-left:12px;padding-left:12px;border-left:1px solid var(--border-color);flex-wrap:wrap;">
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <span style="font-size:0.76rem;font-weight:700;color:var(--text-muted);">W :</span>
+                            <div id="forecast-window-pills" style="display:flex;gap:4px;"></div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <span style="font-size:0.76rem;font-weight:700;color:var(--text-muted);">H :</span>
+                            <div id="forecast-horizon-pills" style="display:flex;gap:4px;"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="dash-save-group">
+                    <input type="text" id="save-run-name-input" class="form-control" style="width:220px;padding:6px 12px;font-size:0.84rem;" placeholder="Nom de l'expérience...">
+                    <button id="btn-save-run" class="btn-primary" style="padding:7px 14px;font-size:0.84rem;" onclick="saveCurrentRun()">
+                        <span>💾</span> Sauvegarder (SQLite)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Anomaly Sub-Navigation Pills -->
+            <div class="dash-nav-tabs" id="anomaly-nav-tabs">
+                <button class="dash-nav-pill active" data-tab="anom-2d" onclick="switchAnomalyDashTab('anom-2d')">🎯 Nuage 2D & KPIs</button>
+                <button class="dash-nav-pill" data-tab="anom-tuning" onclick="switchAnomalyDashTab('anom-tuning')">🔬 Tuning OCSVM (Kernel × Gamma)</button>
+                <button class="dash-nav-pill" data-tab="anom-3d" onclick="switchAnomalyDashTab('anom-3d')">🌐 Espace 3D & Concordance</button>
+                <button class="dash-nav-pill" data-tab="anom-radar" onclick="switchAnomalyDashTab('anom-radar')">🕸️ Radar & Outliers</button>
+                <button class="dash-nav-pill" data-tab="anom-scores" onclick="switchAnomalyDashTab('anom-scores')">📈 Distribution des Scores</button>
+            </div>
+
+            <!-- Forecasting Sub-Navigation Pills -->
+            <div class="dash-nav-tabs" id="forecast-nav-tabs" style="display:none;">
+                <button class="dash-nav-pill active" data-tab="fc-curves" onclick="switchForecastDashTab('fc-curves')">🏆 Classement & Courbes</button>
+                <button class="dash-nav-pill" data-tab="fc-wh" onclick="switchForecastDashTab('fc-wh')">📐 Comparaison W × H</button>
+                <button class="dash-nav-pill" data-tab="fc-family" onclick="switchForecastDashTab('fc-family')">⚖️ Classiques vs Ensembles</button>
+                <button class="dash-nav-pill" data-tab="fc-tuning" onclick="switchForecastDashTab('fc-tuning')">🔬 Tuning (KNN K & SVM Kernels)</button>
+                <button class="dash-nav-pill" data-tab="fc-metrics" onclick="switchForecastDashTab('fc-metrics')">📊 Erreurs & Radar</button>
+                <button class="dash-nav-pill" data-tab="fc-residuals" onclick="switchForecastDashTab('fc-residuals')">📉 Résidus & Importance</button>
+                <button class="dash-nav-pill" data-tab="fc-3d" onclick="switchForecastDashTab('fc-3d')">🌀 Trajectoire 3D (Phases)</button>
+            </div>
+
+            <!-- Manifold Learning Sub-Navigation Pills -->
+            <div class="dash-nav-tabs" id="manifold-nav-tabs" style="display:none;">
+                <button class="dash-nav-pill active" data-tab="mf-2d" onclick="switchManifoldDashTab('mf-2d')">🏆 Classement & Scatter 2D</button>
+                <button class="dash-nav-pill" data-tab="mf-tuning" onclick="switchManifoldDashTab('mf-tuning')">🔬 Tuning (MDS · KPCA · Isomap)</button>
+                <button class="dash-nav-pill" data-tab="mf-3d" onclick="switchManifoldDashTab('mf-3d')">🌐 Espace 3D (Three.js)</button>
+                <button class="dash-nav-pill" data-tab="mf-metrics" onclick="switchManifoldDashTab('mf-metrics')">📊 Métriques & Radar</button>
+                <button class="dash-nav-pill" data-tab="mf-mri" onclick="switchManifoldDashTab('mf-mri')">🖼️ Aperçu IRM (Alzheimer's)</button>
+            </div>
+        </div>
+
+        <!-- View A: Anomaly Detection Dashboard -->
+        <div id="anomaly-dashboard-view">
+            <!-- Tab 1: KPIs + Large 2D Scatter / Signal Chart -->
+            <div id="tab-anom-2d" class="anom-subview">
+                <div class="dash-kpi-row" id="anomaly-kpi-cards"></div>
+                <div class="dash-card">
+                    <div class="dash-card-header">
+                        <div class="dash-card-title"><span>🎯</span> Nuage de Points 2D & Points d'Anomalie (Inliers vs Outliers)</div>
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                            <div style="display:flex;background:rgba(0,0,0,0.04);padding:3px;border-radius:var(--radius-pill);border:1px solid var(--border-color);">
+                                <button id="btn-2d-mode-scatter" class="pill-btn" style="padding:4px 12px;font-size:0.78rem;border:none;box-shadow:none;background:var(--primary);color:#fff;" onclick="setAnomaly2DMode('scatter')">Scatter (PC1 vs PC2)</button>
+                                <button id="btn-2d-mode-signal" class="pill-btn" style="padding:4px 12px;font-size:0.78rem;border:none;box-shadow:none;background:transparent;color:var(--text-muted);" onclick="setAnomaly2DMode('signal')">Séquence (Index vs Signal)</button>
+                            </div>
+                            <select id="anomaly-2d-model-select" class="form-select" style="width:185px;font-size:0.82rem;padding:5px 10px;" onchange="renderAnomaly2DChart(this.value)">
+                                <option value="consensus" selected>Consensus Ensemble</option>
+                                <option value="ocsvm">One-Class SVM</option>
+                                <option value="iforest">Isolation Forest</option>
+                                <option value="lof">Local Outlier Factor (LOF)</option>
+                                <option value="ee">Elliptic Envelope (EE)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="dash-chart-lg" style="height:370px;">
+                        <canvas id="anomaly-2d-scatter-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: 3D Feature Space + Jaccard Agreement Matrix (2 side-by-side) -->
+            <div id="tab-anom-3d" class="anom-subview" style="display:none;">
+                <div class="dash-grid-3d">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🌐</span> Espace 3D Interactif (Three.js / 3D.js)</div>
+                            <span style="font-size:0.78rem;color:var(--text-muted);">Glisser: Rotation 360° · Molette: Zoom</span>
+                        </div>
+                        <div class="three-viewport-box" id="three-anomaly-container">
+                            <div class="three-overlay-controls">
+                                <button class="three-model-btn active" data-model="consensus" onclick="switch3DModel('consensus')">Consensus</button>
+                                <button class="three-model-btn" data-model="ocsvm" onclick="switch3DModel('ocsvm')">OCSVM</button>
+                                <button class="three-model-btn" data-model="iforest" onclick="switch3DModel('iforest')">IForest</button>
+                                <button class="three-model-btn" data-model="lof" onclick="switch3DModel('lof')">LOF</button>
+                                <button class="three-model-btn" data-model="ee" onclick="switch3DModel('ee')">EE</button>
+                            </div>
+                            <div class="three-info-badge">🔵 Normal · 🔴 Anomalie (Halo)</div>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🤝</span> Matrice de Concordance (Jaccard)</div>
+                        </div>
+                        <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">
+                            Pourcentage d'accord entre chaque paire de détecteurs sur les points flaggés comme anomalies.
+                        </p>
+                        <div class="table-responsive" style="flex:1;">
+                            <table class="data-table compact-table">
+                                <thead>
+                                    <tr>
+                                        <th>Modèle</th>
+                                        <th>OCSVM</th>
+                                        <th>IF</th>
+                                        <th>LOF</th>
+                                        <th>EE</th>
+                                        <th>Cons.</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="anomaly-agreement-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Radar + Outliers & Execution Speed (2 large charts side-by-side) -->
+            <div id="tab-anom-radar" class="anom-subview" style="display:none;">
+                <div class="dash-grid-2">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🕸️</span> Profiling Radar des 4 Détecteurs</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="anomaly-radar-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📊</span> Outliers Détectés & Vitesse d'Exécution (sec)</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="anomaly-bar-canvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 4: Score Distribution Histogram (1 large chart) -->
+            <div id="tab-anom-scores" class="anom-subview" style="display:none;">
+                <div class="dash-card">
+                    <div class="dash-card-header">
+                        <div class="dash-card-title"><span>📈</span> Distribution des Scores d'Anomalie Normalisés (0.0 → 1.0)</div>
+                    </div>
+                    <div class="dash-chart-lg">
+                        <canvas id="anomaly-hist-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 5: OCSVM Kernel x Gamma Tuning -->
+            <div id="tab-anom-tuning" class="anom-subview" style="display:none;">
+                <div class="dash-grid-2">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🔬</span> Concordance Jaccard Moyenne (Kernel × Gamma)</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="anom-ocsvm-tuning-canvas"></canvas>
+                        </div>
+                    </div>
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📋</span> Comparaison des Variantes One-Class SVM</div>
+                        </div>
+                        <div class="table-responsive" style="flex:1;">
+                            <table class="data-table compact-table">
+                                <thead>
+                                    <tr>
+                                        <th>Variante</th>
+                                        <th>Outliers</th>
+                                        <th>Concordance (↑)</th>
+                                        <th>Temps</th>
+                                        <th>Statut</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="anom-ocsvm-tuning-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View B: Forecasting Dashboard -->
+        <div id="forecasting-dashboard-view" style="display:none;">
+            <!-- Tab 1: Leaderboard + Actual vs Predicted Line Chart -->
+            <div id="tab-fc-curves" class="fc-subview">
+                <div class="dash-card" style="margin-bottom:14px;padding:12px 18px;">
+                    <div class="table-responsive">
+                        <table class="data-table compact-table">
+                            <thead>
+                                <tr>
+                                    <th>Rang</th>
+                                    <th>Architecture</th>
+                                    <th>Famille</th>
+                                    <th>RMSE (↓)</th>
+                                    <th>MAE (↓)</th>
+                                    <th>MAPE (↓)</th>
+                                    <th>R² Score (↑)</th>
+                                    <th>Entraînement</th>
+                                </tr>
+                            </thead>
+                            <tbody id="forecast-leaderboard-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="dash-card">
+                    <div class="dash-card-header">
+                        <div class="dash-card-title"><span>📊</span> Courbes Comparatives : Réel vs Prédictions (6 Modèles)</div>
+                    </div>
+                    <div class="dash-chart-md" style="height:290px;min-height:260px;">
+                        <canvas id="forecast-chart-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 1b: W x H Matrix & Best Configuration Comparison -->
+            <div id="tab-fc-wh" class="fc-subview" style="display:none;">
+                <div class="grid-3" id="forecast-wh-kpis" style="gap:12px;margin-bottom:14px;"></div>
+                <div class="dash-grid-2" style="margin-bottom:14px;">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📈</span> Évolution du Meilleur RMSE selon H (par Lookback W)</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:310px;min-height:280px;">
+                            <canvas id="forecast-wh-chart-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📐</span> Matrice W × H (Meilleur RMSE & Modèle · Cliquer pour ouvrir)</div>
+                        </div>
+                        <div class="table-responsive" style="flex:1;overflow-y:auto;">
+                            <table class="data-table compact-table" id="forecast-wh-matrix-table">
+                                <thead id="forecast-wh-matrix-thead"></thead>
+                                <tbody id="forecast-wh-matrix-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- R2 Score Charts & Matrix -->
+                <div class="dash-grid-2">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📈</span> Évolution du Meilleur R² Score selon H (par Lookback W)</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:310px;min-height:280px;">
+                            <canvas id="forecast-wh-r2-chart-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📐</span> Matrice W × H (Meilleur R² Score & Modèle · Cliquer pour ouvrir)</div>
+                        </div>
+                        <div class="table-responsive" style="flex:1;overflow-y:auto;">
+                            <table class="data-table compact-table" id="forecast-wh-r2-matrix-table">
+                                <thead id="forecast-wh-r2-matrix-thead"></thead>
+                                <tbody id="forecast-wh-r2-matrix-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Classical vs Ensemble Family Comparison -->
+            <div id="tab-fc-family" class="fc-subview" style="display:none;">
+                <div class="grid-3" id="forecast-family-kpis" style="gap:12px;margin-bottom:14px;"></div>
+                <div class="dash-grid-2">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>⚖️</span> Classiques vs Ensembles · Erreurs (RMSE & MAE)</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:360px;">
+                            <canvas id="forecast-family-bar-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🕸️</span> Radar Comparatif des 2 Familles</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:360px;">
+                            <canvas id="forecast-family-radar-canvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2b: Hyperparameter Tuning (KNN K & SVM Kernels) -->
+            <div id="tab-fc-tuning" class="fc-subview" style="display:none;">
+                <div class="dash-grid-2">
+                    <!-- KNN Multi-K Card -->
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🎯</span> KNN : Comparaison des K (Auto-Best)</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:240px;min-height:220px;margin-bottom:10px;">
+                            <canvas id="forecast-knn-tuning-canvas"></canvas>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table compact-table">
+                                <thead>
+                                    <tr><th>K</th><th>RMSE (↓)</th><th>MAE</th><th>R² (↑)</th><th>Statut</th></tr>
+                                </thead>
+                                <tbody id="forecast-knn-tuning-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- SVM Multi-Kernel Card -->
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>⚡</span> SVM (SVR) : Comparaison des Noyaux (Auto-Best)</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:240px;min-height:220px;margin-bottom:10px;">
+                            <canvas id="forecast-svm-tuning-canvas"></canvas>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table compact-table">
+                                <thead>
+                                    <tr><th>Noyau</th><th>RMSE (↓)</th><th>MAE</th><th>R² (↑)</th><th>Statut</th></tr>
+                                </thead>
+                                <tbody id="forecast-svm-tuning-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Error Metrics Bar + Radar (2 large charts side-by-side) -->
+            <div id="tab-fc-metrics" class="fc-subview" style="display:none;">
+                <div class="dash-grid-2">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📊</span> Comparaison des Erreurs (RMSE, MAE, MAPE)</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="forecast-metrics-bar-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🕸️</span> Radar Global de Précision & Vitesse</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="forecast-radar-canvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Residuals + Feature Importance (2 large charts side-by-side) -->
+            <div id="tab-fc-residuals" class="fc-subview" style="display:none;">
+                <div class="dash-grid-2">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📉</span> Distribution des Résidus d'Erreur (y - ŷ)</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="forecast-residuals-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🌟</span> Importance des Variables (Top Lags)</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="forecast-fi-canvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 4: 3D Phase-Space Trajectory (1 full-width 3D view) -->
+            <div id="tab-fc-3d" class="fc-subview" style="display:none;">
+                <div class="dash-card">
+                    <div class="dash-card-header">
+                        <div class="dash-card-title"><span>🌀</span> Trajectoire 3D dans l'Espace des Phases (yt-2, yt-1, yt)</div>
+                        <span style="font-size:0.8rem;color:var(--text-muted);">Attracteur dynamique du signal temporel · Glisser: 360° · Molette: Zoom</span>
+                    </div>
+                    <div class="three-viewport-box" id="three-phase-container" style="height:450px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View C: Manifold Learning Dashboard -->
+        <div id="manifold-dashboard-view" style="display:none;">
+            <!-- Tab 1: Leaderboard + 2D Colored Scatter Plot -->
+            <div id="tab-mf-2d" class="mf-subview">
+                <div class="dash-card" style="margin-bottom:14px;padding:12px 18px;">
+                    <div class="table-responsive">
+                        <table class="data-table compact-table">
+                            <thead>
+                                <tr>
+                                    <th>Rang</th>
+                                    <th>Algorithme</th>
+                                    <th>Trustworthiness (↑)</th>
+                                    <th>Continuity (↑)</th>
+                                    <th>Dist. Corr (↑)</th>
+                                    <th>Silhouette (↑)</th>
+                                    <th>5-NN Acc (↑)</th>
+                                    <th>Temps</th>
+                                </tr>
+                            </thead>
+                            <tbody id="manifold-leaderboard-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="dash-card">
+                    <div class="dash-card-header">
+                        <div class="dash-card-title"><span>🧠</span> Projection Manifold 2D par Classe</div>
+                        <select id="manifold-2d-model-select" class="form-select" style="width:210px;font-size:0.82rem;padding:5px 10px;" onchange="renderManifold2DScatter(this.value)">
+                            <option value="tsne" selected>t-SNE</option>
+                            <option value="isomap">Isomap</option>
+                            <option value="kpca">Kernel PCA</option>
+                            <option value="mds">MDS (Multidimensional Scaling)</option>
+                        </select>
+                    </div>
+                    <div class="dash-chart-md" style="height:310px;min-height:280px;">
+                        <canvas id="manifold-2d-scatter-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 1b: Tuning Comparison (MDS Modes, KPCA Kernels, Isomap K Range) -->
+            <div id="tab-mf-tuning" class="mf-subview" style="display:none;">
+                <div class="grid-3" style="gap:14px;">
+                    <!-- MDS Tuning -->
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📐</span> MDS (Metric vs Non-Metric)</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:210px;min-height:190px;margin-bottom:10px;">
+                            <canvas id="mf-mds-tuning-canvas"></canvas>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table compact-table">
+                                <thead><tr><th>Mode</th><th>Trust (↑)</th><th>5-NN</th><th>Statut</th></tr></thead>
+                                <tbody id="mf-mds-tuning-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Kernel PCA Tuning -->
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>⚡</span> Kernel PCA (Kernels)</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:210px;min-height:190px;margin-bottom:10px;">
+                            <canvas id="mf-kpca-tuning-canvas"></canvas>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table compact-table">
+                                <thead><tr><th>Noyau</th><th>Trust (↑)</th><th>5-NN</th><th>Statut</th></tr></thead>
+                                <tbody id="mf-kpca-tuning-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Isomap Tuning -->
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🌐</span> Isomap (Plage de K)</div>
+                        </div>
+                        <div class="dash-chart-md" style="height:210px;min-height:190px;margin-bottom:10px;">
+                            <canvas id="mf-isomap-tuning-canvas"></canvas>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table compact-table">
+                                <thead><tr><th>K</th><th>Trust (↑)</th><th>5-NN</th><th>Statut</th></tr></thead>
+                                <tbody id="mf-isomap-tuning-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: 3D Manifold Space (Three.js) -->
+            <div id="tab-mf-3d" class="mf-subview" style="display:none;">
+                <div class="dash-card">
+                    <div class="dash-card-header">
+                        <div class="dash-card-title"><span>🌐</span> Variété 3D Interactive (Three.js / 3D.js)</div>
+                        <span style="font-size:0.8rem;color:var(--text-muted);">Glisser: Rotation 360° · Molette: Zoom · Couleur par classe</span>
+                    </div>
+                    <div class="three-viewport-box" id="three-manifold-container" style="height:450px;">
+                        <div class="three-overlay-controls">
+                            <button class="three-model-btn active" data-mf-model="tsne" onclick="switchManifold3DModel('tsne')">t-SNE</button>
+                            <button class="three-model-btn" data-mf-model="isomap" onclick="switchManifold3DModel('isomap')">Isomap</button>
+                            <button class="three-model-btn" data-mf-model="kpca" onclick="switchManifold3DModel('kpca')">KPCA</button>
+                            <button class="three-model-btn" data-mf-model="mds" onclick="switchManifold3DModel('mds')">MDS</button>
+                        </div>
+                        <div class="three-info-badge" id="three-manifold-legend">4 Classes Alzheimer's</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Metrics Bar & Radar -->
+            <div id="tab-mf-metrics" class="mf-subview" style="display:none;">
+                <div class="dash-grid-2">
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>📊</span> Qualité de Préservation (Trustworthiness, Continuity, Corr)</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="manifold-metrics-bar-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div class="dash-card-header">
+                            <div class="dash-card-title"><span>🕸️</span> Radar Global des 4 Algorithmes</div>
+                        </div>
+                        <div class="dash-chart-lg">
+                            <canvas id="manifold-radar-canvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 4: Alzheimer's MRI Sample Gallery & Distribution -->
+            <div id="tab-mf-mri" class="mf-subview" style="display:none;">
+                <div class="dash-card">
+                    <div class="dash-card-header">
+                        <div class="dash-card-title"><span>🖼️</span> Aperçu des Scans IRM (Alzheimer's Dataset)</div>
+                    </div>
+                    <div id="manifold-mri-gallery" class="grid-4" style="gap:14px;"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    </div><!-- End #pipeline-view -->
+
+</div>
+
+<!-- Modal: Autres Datasets -->
+<div id="dataset-modal" class="modal-backdrop">
+    <div class="modal-dialog">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+            <h3 style="font-size:1.2rem;font-weight:700;">📁 Sélectionner ou Charger un Dataset</h3>
+            <button id="close-dataset-modal-btn" class="pill-btn" style="padding:6px 12px;">✕</button>
+        </div>
+
+        <div style="margin-bottom:24px;padding:20px;border:2px dashed var(--border-color);border-radius:var(--radius-md);text-align:center;">
+            <p style="margin-bottom:10px;font-weight:600;">Glissez un fichier CSV / Excel ou cliquez ci-dessous</p>
+            <input type="file" id="dataset-file-input" accept=".csv,.xlsx,.xls,.parquet" style="display:none;">
+            <button class="btn-primary" onclick="document.getElementById('dataset-file-input').click()">
+                📤 Importer un Nouveau Dataset
+            </button>
+        </div>
+
+        <div id="modal-datasets-list">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+</div>
+
+<!-- Application Logic -->
+<script src="/static/js/three_visualizer.js"></script>
+<script src="/static/js/app.js"></script>
+<script>
+function switchModelTab(tabKey) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-content-anomaly').style.display = 'none';
+    document.getElementById('tab-content-forecast').style.display = 'none';
+    const mfContent = document.getElementById('tab-content-manifold');
+    if (mfContent) mfContent.style.display = 'none';
+
+    if (tabKey === 'anomaly') {
+        document.getElementById('tab-anomaly-btn').classList.add('active');
+        document.getElementById('tab-content-anomaly').style.display = 'block';
+    } else if (tabKey === 'forecast') {
+        document.getElementById('tab-forecast-btn').classList.add('active');
+        document.getElementById('tab-content-forecast').style.display = 'block';
+    } else if (tabKey === 'manifold') {
+        document.getElementById('tab-manifold-btn').classList.add('active');
+        if (mfContent) mfContent.style.display = 'block';
+    }
+}
+</script>
+</body>
+</html>
